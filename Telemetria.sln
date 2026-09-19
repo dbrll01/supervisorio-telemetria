@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{05FF8D36-A566-490F-A6B6-F574DB8E8DB2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Telemetria.Core", "src\Telemetria.Core\Telemetria.Core.csproj", "{B3A68017-3DEB-4DD6-9E46-AD663EC676D3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Telemetria.App", "src\Telemetria.App\Telemetria.App.csproj", "{6C94481B-94CF-4602-AC39-5884E2340163}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{FB274DC7-1682-4F11-9937-B7C457414FF0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Telemetria.Simulator", "tools\Telemetria.Simulator\Telemetria.Simulator.csproj", "{B2FE6016-3E41-47DA-BE89-02E96280F8EE}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{51A8A117-918B-49EE-97A6-F100F364A825}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Telemetria.Tests", "tests\Telemetria.Tests\Telemetria.Tests.csproj", "{C7A39378-67C0-45B6-B482-5EAE8F730D07}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B3A68017-3DEB-4DD6-9E46-AD663EC676D3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B3A68017-3DEB-4DD6-9E46-AD663EC676D3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B3A68017-3DEB-4DD6-9E46-AD663EC676D3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B3A68017-3DEB-4DD6-9E46-AD663EC676D3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6C94481B-94CF-4602-AC39-5884E2340163}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6C94481B-94CF-4602-AC39-5884E2340163}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6C94481B-94CF-4602-AC39-5884E2340163}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6C94481B-94CF-4602-AC39-5884E2340163}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2FE6016-3E41-47DA-BE89-02E96280F8EE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2FE6016-3E41-47DA-BE89-02E96280F8EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2FE6016-3E41-47DA-BE89-02E96280F8EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2FE6016-3E41-47DA-BE89-02E96280F8EE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C7A39378-67C0-45B6-B482-5EAE8F730D07}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C7A39378-67C0-45B6-B482-5EAE8F730D07}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C7A39378-67C0-45B6-B482-5EAE8F730D07}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C7A39378-67C0-45B6-B482-5EAE8F730D07}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{B3A68017-3DEB-4DD6-9E46-AD663EC676D3} = {05FF8D36-A566-490F-A6B6-F574DB8E8DB2}
+		{6C94481B-94CF-4602-AC39-5884E2340163} = {05FF8D36-A566-490F-A6B6-F574DB8E8DB2}
+		{B2FE6016-3E41-47DA-BE89-02E96280F8EE} = {FB274DC7-1682-4F11-9937-B7C457414FF0}
+		{C7A39378-67C0-45B6-B482-5EAE8F730D07} = {51A8A117-918B-49EE-97A6-F100F364A825}
+	EndGlobalSection
+EndGlobal

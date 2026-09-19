@@ -1,0 +1,21 @@
+<Project>
+  <!-- Regras válidas para TODOS os projetos da solução (ARQUITETURA.md §6.5). -->
+  <PropertyGroup>
+    <!-- DLL nativa x64 + processo x86 = BadImageFormatException. -->
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Authors>Daniel Brasileiro de Jesus</Authors>
+    <Product>Supervisório — Sistema de Telemetria</Product>
+  </PropertyGroup>
+
+  <!-- telemetry.dll compilada por native/build.bat é copiada para a saída, se existir. -->
+  <PropertyGroup>
+    <TelemetryNativeDll>$(MSBuildThisFileDirectory)native\build\telemetry.dll</TelemetryNativeDll>
+  </PropertyGroup>
+</Project>

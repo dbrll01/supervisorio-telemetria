@@ -1,0 +1,459 @@
+<Window x:Class="Telemetria.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+        xmlns:vm="clr-namespace:Telemetria.App.ViewModels"
+        Title="Supervisório — Sistema de Telemetria"
+        Width="1440" Height="900" MinWidth="1100" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Bg}">
+
+    <Window.Resources>
+        <!-- Cartão de um nó: LED + valores instantâneos -->
+        <DataTemplate x:Key="NodeCard" DataType="{x:Type vm:NodeViewModel}">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Ellipse Width="18" Height="18" DockPanel.Dock="Left" Margin="0,0,10,0"
+                                 Fill="{Binding Led, Converter={StaticResource LedBrush}}"
+                                 Stroke="#50000000" StrokeThickness="1"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding LedText}" FontWeight="Bold"
+                                   Foreground="{Binding Led, Converter={StaticResource LedBrush}}"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Label}" Text="ch0"/>
+                        <Border Grid.Column="1" Background="{Binding Ch0Alarm, Converter={StaticResource AlarmBg}}" CornerRadius="2">
+                            <TextBlock Style="{StaticResource BigValue}" Text="{Binding Ch0, Converter={StaticResource Fmt}, ConverterParameter=N3}"/>
+                        </Border>
+                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="ch1"/>
+                        <Border Grid.Row="1" Grid.Column="1" Background="{Binding Ch1Alarm, Converter={StaticResource AlarmBg}}" CornerRadius="2">
+                            <TextBlock Style="{StaticResource BigValue}" Text="{Binding Ch1, Converter={StaticResource Fmt}, ConverterParameter=N2}"/>
+                        </Border>
+                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="ch2 (rpm)"/>
+                        <Border Grid.Row="2" Grid.Column="1" Background="{Binding Ch2Alarm, Converter={StaticResource AlarmBg}}" CornerRadius="2">
+                            <TextBlock Style="{StaticResource BigValue}" Text="{Binding Ch2, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                        </Border>
+                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="seq"/>
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Seq, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                        <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="t nó (ms)"/>
+                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding TMs, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Cartão de qualidade de enlace de um nó -->
+        <DataTemplate x:Key="NodeLinkCard" DataType="{x:Type vm:NodeViewModel}">
+            <Border Style="{StaticResource Card}" MinWidth="280">
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/><ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Label}" Text="Frames válidos"/>
+                        <TextBlock Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Frames, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Pacotes perdidos"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Lost, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Taxa de perda"/>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource BigValue}" Text="{Binding LossPercent, StringFormat={}{0:0.000}%}"/>
+                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Taxa medida"/>
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding RateHz, StringFormat={}{0:0.0} Hz}"/>
+                        <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Jitter de chegada (σ)"/>
+                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding JitterMs, StringFormat={}{0:0.00} ms}"/>
+                        <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Latência média acima da mínima"/>
+                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding LatencyExcessMs, StringFormat={}{0:0.00} ms}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- ============================== Cabeçalho ============================== -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBg}" Padding="14,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock Text="SUPERVISÓRIO" FontWeight="Bold" FontSize="16" Foreground="{StaticResource HeaderFg}"/>
+                    <TextBlock Text="  ·  Sistema de Telemetria de Dois Pontos" FontSize="14" Foreground="#AEB6BE" VerticalAlignment="Bottom"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <TextBlock Foreground="#AEB6BE" VerticalAlignment="Center" Margin="12,0">
+                        <Run Text="Sessão"/> <Run Text="{Binding SessionText, Mode=OneWay}" Foreground="{StaticResource HeaderFg}" FontWeight="SemiBold"/>
+                    </TextBlock>
+                    <TextBlock Foreground="#AEB6BE" VerticalAlignment="Center" Margin="12,0">
+                        <Run Text="Kernels:"/> <Run Text="{Binding DspName, Mode=OneWay}" Foreground="{StaticResource HeaderFg}"/>
+                    </TextBlock>
+                    <TextBlock Foreground="#AEB6BE" VerticalAlignment="Center" Margin="12,0,4,0">
+                        <Run Text="{Binding Fps, Mode=OneWay, StringFormat=0}" Foreground="{StaticResource HeaderFg}"/> <Run Text="fps"/>
+                    </TextBlock>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button Style="{StaticResource HeaderButton}" Content="▶  Iniciar" Command="{Binding StartCommand}"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="■  Parar" Command="{Binding StopCommand}"/>
+                    <ToggleButton Content="Pausar tela" Padding="12,5" Margin="4,0" IsChecked="{Binding IsPaused}"
+                                  ToolTip="Congela os gráficos para zoom/inspeção. A aquisição e a gravação continuam."/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ============================== Barra de status ============================== -->
+        <Border DockPanel.Dock="Bottom" Background="{Binding StatusIsError, Converter={StaticResource ErrorBrush}}" Padding="12,5">
+            <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource HeaderFg}" TextTrimming="CharacterEllipsis"/>
+        </Border>
+
+        <TabControl Margin="6" Background="{StaticResource Bg}" BorderThickness="0">
+
+            <!-- ============================== MONITOR ============================== -->
+            <TabItem Header="Monitor">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="300"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition/><RowDefinition/><RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" Margin="8,4">
+                            <CheckBox Content="Exibir sinal filtrado (IIR passa-baixa)" IsChecked="{Binding Settings.ShowFiltered}"/>
+                            <TextBlock Style="{StaticResource Label}" Margin="16,0,0,0">
+                                <Run Text="fc ="/> <Run Text="{Binding Settings.CutoffHz, Mode=OneWay}"/> <Run Text="Hz · fs ="/>
+                                <Run Text="{Binding Settings.SampleRateHz, Mode=OneWay}"/> <Run Text="Hz · janela 60 s · decimação min/máx 800 buckets"/>
+                            </TextBlock>
+                        </StackPanel>
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotCh0"/></Border>
+                        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotCh1"/></Border>
+                        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotCh2"/></Border>
+                    </Grid>
+
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <ContentControl Content="{Binding Nodes[0]}" ContentTemplate="{StaticResource NodeCard}"/>
+                            <ContentControl Content="{Binding Nodes[1]}" ContentTemplate="{StaticResource NodeCard}"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="PIPELINE"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Recebido"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Value}" Text="{Binding ThroughputKBs, StringFormat={}{0:0.0} KB/s}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Amostras/s na tela"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding DrainedPerSecond, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Gravadas no SQLite"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding SamplesWritten, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Descartadas da tela"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding UiDropped, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ============================== QUALIDADE DO ENLACE ============================== -->
+            <TabItem Header="Qualidade do enlace">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <WrapPanel>
+                        <ContentControl Content="{Binding Nodes[0]}" ContentTemplate="{StaticResource NodeLinkCard}"/>
+                        <ContentControl Content="{Binding Nodes[1]}" ContentTemplate="{StaticResource NodeLinkCard}"/>
+                        <Border Style="{StaticResource Card}" MinWidth="320">
+                            <StackPanel>
+                                <TextBlock Text="Enlace (total)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="Bytes recebidos"/>
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Value}" Text="{Binding BytesIn, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Frames válidos"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding FramesOk, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                    <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Erros de CRC"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding CrcErrors, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                    <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Ressincronizações (bytes)"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Resyncs, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                    <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Pacotes perdidos"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding LostTotal, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                    <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Taxa de perda"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource BigValue}" Text="{Binding LossPercentTotal, StringFormat={}{0:0.000}%}"/>
+                                    <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Gravadas / lotes (SQLite)"/>
+                                    <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Value}">
+                                        <Run Text="{Binding SamplesWritten, Mode=OneWay, StringFormat=N0}"/> / <Run Text="{Binding Batches, Mode=OneWay, StringFormat=N0}"/>
+                                    </TextBlock>
+                                    <TextBlock Grid.Row="7" Style="{StaticResource Label}" Text="Descartadas só da tela"/>
+                                    <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding UiDropped, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
+
+                    <Border Grid.Row="1" Style="{StaticResource Card}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}"
+                                       Text="EVENTOS DE ENLACE (mais recentes primeiro — também gravados na tabela 'evento')"/>
+                            <DataGrid ItemsSource="{Binding Events}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Hora" Binding="{Binding Hora}" Width="110"/>
+                                    <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="130"/>
+                                    <DataGridTextColumn Header="Detalhe" Binding="{Binding Detalhe}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ============================== ESTATÍSTICAS ============================== -->
+            <TabItem Header="Estatísticas">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Zerar estatísticas" Command="{Binding ResetStatsCommand}"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                                       Text="Estatística online de Welford sobre o sinal bruto, desde o início da sessão ou do último 'zerar': O(1) de memória, sem reter o histórico. Desvio-padrão amostral (n−1)."/>
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Row="1" Style="{StaticResource Card}">
+                        <DataGrid ItemsSource="{Binding Stats}" MaxHeight="320">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nó" Binding="{Binding NodeId}" Width="60"/>
+                                <DataGridTextColumn Header="Canal" Binding="{Binding Channel}" Width="80"/>
+                                <DataGridTextColumn Header="N" Binding="{Binding Count, StringFormat=N0}" Width="120"/>
+                                <DataGridTextColumn Header="Média" Binding="{Binding Mean, StringFormat=N6}" Width="*"/>
+                                <DataGridTextColumn Header="Desvio-padrão" Binding="{Binding StdDev, StringFormat=N6}" Width="*"/>
+                                <DataGridTextColumn Header="Mínimo" Binding="{Binding Min, StringFormat=N4}" Width="*"/>
+                                <DataGridTextColumn Header="Máximo" Binding="{Binding Max, StringFormat=N4}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                    <Border Grid.Row="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="GOERTZEL — AMPLITUDE EM FREQUÊNCIA ÚNICA (ch0, últimos 2 s)"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Label}" Text="Frequência alvo (Hz)"/>
+                                <TextBox Width="80" Text="{Binding Settings.GoertzelHz, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Style="{StaticResource Label}" Margin="24,0,8,0" Text="Nó 1"/>
+                                <TextBlock Style="{StaticResource BigValue}" Foreground="{StaticResource Node1}" Text="{Binding Nodes[0].GoertzelAmplitude, Converter={StaticResource Fmt}, ConverterParameter=N4}"/>
+                                <TextBlock Style="{StaticResource Label}" Margin="24,0,8,0" Text="Nó 2"/>
+                                <TextBlock Style="{StaticResource BigValue}" Foreground="{StaticResource Node2}" Text="{Binding Nodes[1].GoertzelAmplitude, Converter={StaticResource Fmt}, ConverterParameter=N4}"/>
+                            </StackPanel>
+                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Detecta a amplitude de pico de UMA frequência (ex.: 60 Hz da rede, ou a rotação do motor) em O(N), sem FFT completa. No simulador, o ch0 do nó 1 contém 0,4 de 60 Hz; o nó 2, nenhum. Pressupõe amostragem uniforme: pacotes perdidos são preenchidos por retenção do último valor antes do cálculo (só na tela — o banco guarda apenas amostras reais)."/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ============================== REPLAY ============================== -->
+            <TabItem Header="Replay" DataContext="{Binding Replay}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="380"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <Border Style="{StaticResource Card}">
+                            <DockPanel>
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Content="Atualizar" Command="{Binding RefreshSessionsCommand}" Margin="0"/>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="SESSÕES GRAVADAS" Margin="0"/>
+                                </DockPanel>
+                                <ListBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" Margin="0,2"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                        <Border Grid.Row="1" Style="{StaticResource Card}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" Text="EVENTOS DA SESSÃO"/>
+                                <DataGrid ItemsSource="{Binding SessionEvents}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="100"/>
+                                        <DataGridTextColumn Header="Detalhe" Binding="{Binding Detalhe}" Width="*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="⏮  Início" Command="{Binding RewindCommand}"/>
+                                    <Button Content="⏯  Play / Pausa" Command="{Binding PlayPauseCommand}" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Label}" Margin="16,0,6,0" Text="Velocidade"/>
+                                    <ComboBox Width="70" ItemsSource="{Binding Speeds}" SelectedItem="{Binding Speed}" ItemStringFormat="{}{0:0.#}×"/>
+                                    <TextBlock Style="{StaticResource Label}" Margin="16,0,6,0" Text="Canal"/>
+                                    <ComboBox Width="70" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}"/>
+                                    <Button Content="Exportar CSV…" Command="{Binding ExportCsvCommand}" Margin="16,0,0,0"/>
+                                </StackPanel>
+                                <DockPanel Margin="0,10,0,0">
+                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Margin="10,0,0,0">
+                                        <Run Text="{Binding PositionSeconds, Mode=OneWay, StringFormat=0.0}"/> / <Run Text="{Binding DurationSeconds, Mode=OneWay, StringFormat={}{0:0.0} s}"/>
+                                    </TextBlock>
+                                    <Slider Minimum="0" Maximum="{Binding DurationSeconds}" Value="{Binding PositionSeconds}"
+                                            IsMoveToPointEnabled="True" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Info}" Foreground="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="2">
+                            <sp:WpfPlot x:Name="PlotReplay"/>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- ============================== CONFIGURAÇÃO ============================== -->
+            <TabItem Header="Configuração">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <WrapPanel>
+                            <Border Style="{StaticResource Card}" Width="400">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="FONTE DE DADOS"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Origem"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding SourceKinds}" SelectedItem="{Binding Settings.Source}" IsEnabled="{Binding IsIdle}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Porta COM"/>
+                                        <DockPanel Grid.Row="1" Grid.Column="1">
+                                            <Button DockPanel.Dock="Right" Content="↻" MinWidth="30" Padding="6,2" Margin="4,3,0,3"
+                                                    Command="{Binding RefreshPortsCommand}" ToolTip="Atualizar lista de portas"/>
+                                            <ComboBox ItemsSource="{Binding Ports}" SelectedItem="{Binding Settings.PortName}" IsEnabled="{Binding IsIdle}"/>
+                                        </DockPanel>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Baud rate"/>
+                                        <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding BaudRates}" SelectedItem="{Binding Settings.BaudRate}" IsEnabled="{Binding IsIdle}"/>
+                                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Descrição da sessão"/>
+                                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Settings.SessionDescription}"/>
+                                    </Grid>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Text="Serial: receptor USB-CDC (8N1, DTR ativo). Simulador: gera frames reais de 24 bytes em processo — modo demonstração, não precisa de hardware nem de com0com."/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Width="400">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="PROCESSAMENTO"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Taxa por nó, fs (Hz)"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Settings.SampleRateHz}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Corte do filtro, fc (Hz)"/>
+                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Settings.CutoffHz}"/>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Kernels em C (telemetry.dll)"/>
+                                        <CheckBox Grid.Row="2" Grid.Column="1" IsChecked="{Binding Settings.UseNativeDsp}" IsEnabled="{Binding IsIdle}"/>
+                                    </Grid>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0">
+                                        <Run Text="Em uso:"/> <Run Text="{Binding DspName, Mode=OneWay}" FontWeight="SemiBold"/>.
+                                        <Run Text="Sem a DLL, usa-se a implementação C# equivalente (resultado idêntico, verificado nos testes). 115.200 bps ⇒ até 240 Hz/nó; 921.600 bps ⇒ até 1.920 Hz/nó."/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Width="400">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="LIMIARES DE ALARME"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Label}" Text="Mínimo"/>
+                                        <TextBlock Grid.Column="3" Style="{StaticResource Label}" Text="Máximo"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="ch0"/>
+                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Settings.Ch0Min}"/>
+                                        <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding Settings.Ch0Max}"/>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="ch1"/>
+                                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Settings.Ch1Min}"/>
+                                        <TextBox Grid.Row="2" Grid.Column="3" Text="{Binding Settings.Ch1Max}"/>
+                                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="ch2 (rpm)"/>
+                                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Settings.Ch2Min}"/>
+                                        <TextBox Grid.Row="3" Grid.Column="3" Text="{Binding Settings.Ch2Max}"/>
+                                    </Grid>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Text="O LED do nó acende em ALARME se o nó sinalizar (flag bit0) ou se algum canal sair destes limites."/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Width="400">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="SIMULADOR — INJEÇÃO DE FALHAS"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Perda de pacotes (%)"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Settings.SimLossPercent}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Corrupção de 1 bit (%)"/>
+                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Settings.SimCorruptionPercent}"/>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Ruído com AA 55 falso (%)"/>
+                                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Settings.SimNoisePercent}"/>
+                                    </Grid>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Text="Permite demonstrar ao vivo a detecção de perda (seq), a rejeição por CRC e a ressincronização do parser."/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Width="812">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="PERSISTÊNCIA (SQLite, modo WAL)"/>
+                                    <DockPanel>
+                                        <TextBlock Style="{StaticResource Label}" Text="Arquivo do banco" Width="150"/>
+                                        <Button DockPanel.Dock="Right" Content="Abrir pasta" Command="{Binding OpenDatabaseFolderCommand}" Margin="6,3,0,3"/>
+                                        <TextBox Text="{Binding Settings.DatabasePath}" IsEnabled="{Binding IsIdle}"/>
+                                    </DockPanel>
+                                    <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Text="100% das amostras são gravadas pela thread de aquisição, em lotes de 500 por transação. A exportação para CSV fica na aba Replay."/>
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="6">
+                            <Button Content="Aplicar e salvar" Command="{Binding SaveSettingsCommand}" FontWeight="SemiBold" Padding="18,6"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

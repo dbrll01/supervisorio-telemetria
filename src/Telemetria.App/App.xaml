@@ -1,0 +1,121 @@
+<Application x:Class="Telemetria.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:Telemetria.App.Converters"
+             StartupUri="Views/MainWindow.xaml">
+    <Application.Resources>
+        <!--
+            Paleta no estilo ISA-101 (IHM de alto desempenho): fundo cinza neutro,
+            informação em tons de cinza e COR RESERVADA a condições anormais.
+            Assim o alarme salta aos olhos em vez de competir com a decoração.
+        -->
+        <Color x:Key="BgColor">#E4E6E8</Color>
+        <SolidColorBrush x:Key="Bg" Color="{StaticResource BgColor}"/>
+        <SolidColorBrush x:Key="Panel" Color="#F4F5F6"/>
+        <SolidColorBrush x:Key="PanelBorder" Color="#C3C7CC"/>
+        <SolidColorBrush x:Key="HeaderBg" Color="#2F353B"/>
+        <SolidColorBrush x:Key="HeaderFg" Color="#F2F3F4"/>
+        <SolidColorBrush x:Key="Text" Color="#1E2328"/>
+        <SolidColorBrush x:Key="Muted" Color="#5F6870"/>
+        <SolidColorBrush x:Key="Node1" Color="#1F5FA8"/>
+        <SolidColorBrush x:Key="Node2" Color="#9A4F00"/>
+
+        <!-- Cores de estado (apenas para condições anormais / status) -->
+        <SolidColorBrush x:Key="StateNormal" Color="#3C8D40"/>
+        <SolidColorBrush x:Key="StateAlarm" Color="#D32F2F"/>
+        <SolidColorBrush x:Key="StateAlarmBg" Color="#FDE3E3"/>
+        <SolidColorBrush x:Key="StateWarn" Color="#E0A000"/>
+        <SolidColorBrush x:Key="StateOff" Color="#9AA1A8"/>
+
+        <conv:LedBrushConverter x:Key="LedBrush"/>
+        <conv:AlarmBrushConverter x:Key="AlarmBg"/>
+        <conv:ErrorBrushConverter x:Key="ErrorBrush"/>
+        <conv:DoubleFormatConverter x:Key="Fmt"/>
+        <BooleanToVisibilityConverter x:Key="BoolVis"/>
+
+        <Style TargetType="{x:Type Window}">
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Margin" Value="6"/>
+        </Style>
+
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,3,12,3"/>
+        </Style>
+
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="0,3"/>
+        </Style>
+
+        <Style x:Key="BigValue" TargetType="TextBlock" BasedOn="{StaticResource Value}">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="14,5"/>
+            <Setter Property="Margin" Value="4,0"/>
+            <Setter Property="MinWidth" Value="80"/>
+        </Style>
+
+        <Style x:Key="HeaderButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="3,2"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,3"/>
+        </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="Padding" Value="5,3"/>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="Margin" Value="0,5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style TargetType="TabItem">
+            <Setter Property="Padding" Value="16,6"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <Style TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#DDE0E3"/>
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="RowBackground" Value="{StaticResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorder}"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+        </Style>
+    </Application.Resources>
+</Application>
