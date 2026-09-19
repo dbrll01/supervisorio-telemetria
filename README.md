@@ -7,6 +7,17 @@ em tempo real e grava **100% das amostras** em SQLite para análise e replay.
 Projeto de TCC — Daniel Brasileiro de Jesus.
 Especificação completa: [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
+O hardware tem repositório próprio,
+[supervisorio-telemetria-firmware](https://github.com/dbrll01/supervisorio-telemetria-firmware): firmware
+ESP32 de dois IoT DevKit LoRaWAN (RoboCore) em LoRa P2P 915 MHz. Ele está incluído aqui como submódulo em `firmware/`.
+
+```bat
+git clone --recurse-submodules https://github.com/dbrll01/supervisorio-telemetria
+git submodule update --remote firmware
+```
+
+O primeiro comando clona o supervisório com o firmware; o segundo atualiza o firmware para a última versão da `main` dele.
+
 ## Como rodar
 
 Pré-requisitos: **.NET 8 SDK** e, para os kernels em C, um compilador **x64**
@@ -45,6 +56,7 @@ src/Telemetria.Core/        L1–L3: sem dependência de interface
 src/Telemetria.App/         L4–L5: WPF + ScottPlot 5 (MVVM)
   Live/LivePipeline.cs        consumidor: drena → filtra (C) → janela → decima (C)
   ViewModels/ Views/          Monitor, Qualidade do enlace, Estatísticas, Replay, Configuração
+firmware/                   SUBMÓDULO: firmware dos kits LoRa P2P (repositório separado)
 tools/Telemetria.Simulator/ simulador de linha de comando (com0com ou dump binário)
 tests/Telemetria.Tests/     xUnit: matriz de testes da §10.2
 tests/python/               especificação executável (oráculo) — §10.1

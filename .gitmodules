@@ -1,0 +1,4 @@
+[submodule "firmware"]
+	path = firmware
+	url = https://github.com/dbrll01/supervisorio-telemetria-firmware.git
+	branch = main
