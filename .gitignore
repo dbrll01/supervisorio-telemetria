@@ -1,0 +1,36 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+TestResults/
+*.nupkg
+
+# C / nativo
+*.obj
+*.o
+*.exp
+*.lib
+*.pdb
+*.ilk
+*.dll
+*.exe
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Dados locais
+*.db
+*.db-wal
+*.db-shm
+*.csv
+
+# SO / editores
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
