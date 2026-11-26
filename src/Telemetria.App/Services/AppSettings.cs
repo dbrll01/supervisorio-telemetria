@@ -3,7 +3,17 @@ using System.Text.Json;
 
 namespace Telemetria.App.Services;
 
-public enum SourceKind { Simulador, Serial }
+public enum SourceKind
+{
+    /// <summary>Nós DevKit simulados (quadro de 24 bytes).</summary>
+    Simulador,
+    /// <summary>Receptor dos nós DevKit pela serial (quadro de 24 bytes).</summary>
+    Serial,
+    /// <summary>Foguete Prometeu pela USB/serial (quadro de voo de 57 bytes, comando "bin").</summary>
+    FogueteSerial,
+    /// <summary>Simulador de voo do foguete (quadro de 57 bytes).</summary>
+    FogueteSimulador,
+}
 
 /// <summary>Configuração persistida em %LOCALAPPDATA%\Supervisorio\settings.json.</summary>
 public sealed class AppSettings

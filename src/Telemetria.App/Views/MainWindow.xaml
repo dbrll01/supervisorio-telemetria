@@ -117,7 +117,177 @@
             <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource HeaderFg}" TextTrimming="CharacterEllipsis"/>
         </Border>
 
-        <TabControl Margin="6" Background="{StaticResource Bg}" BorderThickness="0">
+        <TabControl Margin="6" Background="{StaticResource Bg}" BorderThickness="0" SelectedIndex="{Binding SelectedTabIndex}">
+
+            <!-- ============================== VOO (foguete, quadro de 57 B) ============================== -->
+            <TabItem Header="Voo (foguete)">
+                <Grid DataContext="{Binding Flight}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="330"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Gráficos: janela dos últimos 60 s, eixo de tempo do relógio do foguete -->
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotAltitude"/></Border>
+                        <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotVelocidade"/></Border>
+                        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotAceleracao"/></Border>
+                        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotGiro"/></Border>
+                        <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotPressao"/></Border>
+                        <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Card}" Padding="2"><sp:WpfPlot x:Name="PlotTemperatura"/></Border>
+                    </Grid>
+
+                    <!-- Painel de valores instantâneos -->
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <Ellipse Width="18" Height="18" DockPanel.Dock="Left" Margin="0,0,10,0"
+                                                 Fill="{Binding Led, Converter={StaticResource LedBrush}}" Stroke="#50000000" StrokeThickness="1"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding LinkText}" FontWeight="Bold" VerticalAlignment="Center"
+                                                   Foreground="{Binding Led, Converter={StaticResource LedBrush}}"/>
+                                        <TextBlock Text="Foguete Prometeu" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <Border Background="{Binding State, Converter={StaticResource FlightStateBrush}}" CornerRadius="3" Padding="8,6">
+                                        <TextBlock Text="{Binding StateText}" Foreground="White" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                    </Border>
+                                    <UniformGrid Columns="6" Margin="0,10,0,0">
+                                        <UniformGrid.Resources>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="FontSize" Value="10"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            </Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="CornerRadius" Value="2"/>
+                                                <Setter Property="Margin" Value="1"/>
+                                                <Setter Property="Padding" Value="0,3"/>
+                                            </Style>
+                                        </UniformGrid.Resources>
+                                        <Border Background="{Binding BaroOk, Converter={StaticResource FlagBrush}}" ToolTip="Barômetro respondendo e p0 calibrado"><TextBlock Text="BARO"/></Border>
+                                        <Border Background="{Binding ImuOk, Converter={StaticResource FlagBrush}}" ToolTip="IMU (ICM-20948) respondendo"><TextBlock Text="IMU"/></Border>
+                                        <Border Background="{Binding MagOk, Converter={StaticResource FlagBrush}}" ToolTip="Magnetômetro (AK09916) respondendo"><TextBlock Text="MAG"/></Border>
+                                        <Border Background="{Binding GnssOk, Converter={StaticResource FlagBrush}}" ToolTip="GNSS com fix válido e recente"><TextBlock Text="GNSS"/></Border>
+                                        <Border Background="{Binding WdtReset, Converter={StaticResource FlagBrush}, ConverterParameter=falha}" ToolTip="Houve reset por watchdog desde a energização"><TextBlock Text="WDT"/></Border>
+                                        <Border Background="{Binding RadioReset, Converter={StaticResource FlagBrush}, ConverterParameter=falha}" ToolTip="O rádio foi reiniciado por timeout"><TextBlock Text="RÁDIO"/></Border>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Zerar máx." MinWidth="0" Padding="8,2" Margin="0"
+                                                Command="{Binding ResetMaxAltitudeCommand}" ToolTip="Recomeça a altitude máxima a partir do valor atual"/>
+                                        <TextBlock Style="{StaticResource CardTitle}" Text="ALTITUDE" ToolTip="Barométrica, relativa ao ponto em que o foguete foi ligado (p0)"/>
+                                    </DockPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Altitude"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource BigValue}" Text="{Binding AltitudeM, StringFormat={}{0:0.00} m}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Máxima (apogeu)"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding MaxAltitudeM, StringFormat={}{0:0.00} m}"/>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Velocidade vertical"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding VerticalSpeedMs, StringFormat={}{0:0.0} m/s}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="BARÔMETRO"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Pressão"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Value}" Text="{Binding PressureHPa, StringFormat={}{0:0.00} hPa}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Temperatura"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding TemperatureC, StringFormat={}{0:0.00} °C}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="IMU (ICM-20948 + AK09916)"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="|a|"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource BigValue}" Text="{Binding AccNormG, StringFormat={}{0:0.00} g}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Acel. x, y, z (g)"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}">
+                                            <Run Text="{Binding AccXG, Mode=OneWay, StringFormat={}{0:0.00}}"/>  <Run Text="{Binding AccYG, Mode=OneWay, StringFormat={}{0:0.00}}"/>  <Run Text="{Binding AccZG, Mode=OneWay, StringFormat={}{0:0.00}}"/>
+                                        </TextBlock>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Giro x, y, z (°/s)"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}">
+                                            <Run Text="{Binding GyrXDps, Mode=OneWay, StringFormat={}{0:0.0}}"/>  <Run Text="{Binding GyrYDps, Mode=OneWay, StringFormat={}{0:0.0}}"/>  <Run Text="{Binding GyrZDps, Mode=OneWay, StringFormat={}{0:0.0}}"/>
+                                        </TextBlock>
+                                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Mag x, y, z (µT)"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}">
+                                            <Run Text="{Binding MagXUt, Mode=OneWay, StringFormat={}{0:0.0}}"/>  <Run Text="{Binding MagYUt, Mode=OneWay, StringFormat={}{0:0.0}}"/>  <Run Text="{Binding MagZUt, Mode=OneWay, StringFormat={}{0:0.0}}"/>
+                                        </TextBlock>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="GNSS"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Solução"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Value}" Text="{Binding GnssText}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Latitude"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Latitude, StringFormat={}{0:0.000000}°}"/>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Longitude"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Longitude, StringFormat={}{0:0.000000}°}"/>
+                                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Altitude (MSL)"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding AltGnssM, StringFormat={}{0:0.0} m}"/>
+                                        <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Distância da rampa"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding DistanceM, StringFormat={}{0:0.0} m}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="ENLACE E GRAVAÇÃO"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Taxa de quadros"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Value}" Text="{Binding RateHz, StringFormat={}{0:0.0} Hz}"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Quadros válidos"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Frames, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="seq / t do foguete"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}">
+                                            <Run Text="{Binding Seq, Mode=OneWay, Converter={StaticResource Fmt}, ConverterParameter=N0}"/> / <Run Text="{Binding RocketTimeS, Mode=OneWay, StringFormat={}{0:0.00} s}"/>
+                                        </TextBlock>
+                                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Saltos de seq" ToolTip="USB: perda real. Rádio: saltos de 2 a 3 são normais (só o quadro mais recente é transmitido)."/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding SeqGaps, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                        <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Erros de CRC"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding CrcErrors, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                        <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Reinícios do foguete"/>
+                                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Restarts, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                        <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Gravados no SQLite"/>
+                                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding FramesWritten, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                        <TextBlock Grid.Row="7" Style="{StaticResource Label}" Text="Descartados só da tela"/>
+                                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding UiDropped, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                    </Grid>
+                                    <Button Content="Exportar sessão de voo (CSV)" Margin="0,10,0,0" Command="{Binding ExportCsvCommand}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
 
             <!-- ============================== MONITOR ============================== -->
             <TabItem Header="Monitor">
@@ -357,7 +527,9 @@
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition/></Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                                         <TextBlock Style="{StaticResource Label}" Text="Origem"/>
-                                        <ComboBox Grid.Column="1" ItemsSource="{Binding SourceKinds}" SelectedItem="{Binding Settings.Source}" IsEnabled="{Binding IsIdle}"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding SourceKinds}" SelectedItem="{Binding Settings.Source}" IsEnabled="{Binding IsIdle}">
+                                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={StaticResource SourceName}}"/></DataTemplate></ComboBox.ItemTemplate>
+                                        </ComboBox>
                                         <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Porta COM"/>
                                         <DockPanel Grid.Row="1" Grid.Column="1">
                                             <Button DockPanel.Dock="Right" Content="↻" MinWidth="30" Padding="6,2" Margin="4,3,0,3"
@@ -370,7 +542,7 @@
                                         <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Settings.SessionDescription}"/>
                                     </Grid>
                                     <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
-                                               Text="Serial: receptor USB-CDC (8N1, DTR ativo). Simulador: gera frames reais de 24 bytes em processo — modo demonstração, não precisa de hardware nem de com0com."/>
+                                               Text="Nós DevKit: quadro de 24 bytes (AA 55). Foguete: quadro de voo de 57 bytes do TCC — pela USB do protótipo (COM do log, 115.200 bps; o supervisório envia &quot;bin&quot; ao abrir) ou pelo simulador de voo. Resultados na aba Voo."/>
                                 </StackPanel>
                             </Border>
 

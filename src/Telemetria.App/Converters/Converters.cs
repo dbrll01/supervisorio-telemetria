@@ -66,3 +66,53 @@ public sealed class DoubleFormatConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
+
+/// <summary>Fase de voo → cor do indicador de estado (aba Voo).</summary>
+public sealed class FlightStateBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value switch
+        {
+            Telemetria.Core.Protocol.FlightState.Subida => Brushes2.Get("StateAlarm"),
+            Telemetria.Core.Protocol.FlightState.Descida => Brushes2.Get("StateWarn"),
+            Telemetria.Core.Protocol.FlightState.Pousado => Brushes2.Get("StateNormal"),
+            _ => Brushes2.Get("Muted"),
+        };
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Flag de sensor → cor do LED. Com ConverterParameter="falha", true é uma condição
+/// anormal (reset por watchdog, rádio reiniciado) e acende em vermelho.
+/// </summary>
+public sealed class FlagBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        bool on = value is true;
+        if (parameter as string == "falha") return on ? Brushes2.Get("StateAlarm") : Brushes2.Get("StateOff");
+        return on ? Brushes2.Get("StateNormal") : Brushes2.Get("StateOff");
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>Origem de dados → nome exibido na Configuração.</summary>
+public sealed class SourceKindNameConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value switch
+        {
+            Telemetria.App.Services.SourceKind.Simulador => "Nós DevKit — simulador (24 B)",
+            Telemetria.App.Services.SourceKind.Serial => "Nós DevKit — serial (24 B)",
+            Telemetria.App.Services.SourceKind.FogueteSerial => "Foguete — USB/serial (57 B)",
+            Telemetria.App.Services.SourceKind.FogueteSimulador => "Foguete — simulador de voo (57 B)",
+            _ => value?.ToString() ?? "",
+        };
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}

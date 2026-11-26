@@ -55,11 +55,12 @@ docs/ARQUITETURA.md         especificação de arquitetura
 
 | Tela | Conteúdo |
 |---|---|
+| **Voo (foguete)** | quadro de voo de 57 B do foguete Prometeu: altitude, velocidade vertical, apogeu, pressão, temperatura, aceleração, giro, magnetômetro, GNSS, fase de voo, flags de sensores e enlace — ver [docs/FOGUETE.md](docs/FOGUETE.md) |
 | **Monitor** | ch0/ch1/ch2 dos 2 nós (60 s, bruto ou filtrado), linhas de limite, LED por nó, valores instantâneos |
 | **Qualidade do enlace** | perda por nó (%), erros de CRC, ressincronizações, taxa medida, jitter, log de eventos |
 | **Estatísticas** | média, desvio, mín./máx. por nó e canal (Welford), amplitude em frequência única (Goertzel) |
 | **Replay** | sessões gravadas, play/pausa, velocidade, cursor de tempo, exportação CSV |
-| **Configuração** | fonte (serial/simulador), porta, baud, fs, fc, limiares, injeção de falhas, arquivo do banco |
+| **Configuração** | fonte (nós DevKit ou foguete; serial ou simulador), porta, baud, fs, fc, limiares, injeção de falhas, arquivo do banco |
 
 O visual segue a **ISA-101** (IHM de alto desempenho): fundo cinza neutro e cor
 reservada para condições anormais, para que um alarme se destaque de verdade.

@@ -37,6 +37,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private int _fpsFrames;
     private long _tick;
     private AcquisitionService? _acq;
+    private FlightAcquisitionService? _flightAcq;
     private TelemetryDatabase? _db;
 
     public MainViewModel()
@@ -52,6 +53,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 Stats.Add(new StatRowViewModel(n.NodeId, ch));
 
         Replay = new ReplayViewModel(() => Database, Dsp);
+        Flight = new FlightViewModel(() => Database, (t, e) => SetStatus(t, e));
         RefreshPorts();
 
         _dispatcher = Dispatcher.CurrentDispatcher;
@@ -70,6 +72,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<EventRowViewModel> Events { get; } = new();
     public ObservableCollection<string> Ports { get; } = new();
     public ReplayViewModel Replay { get; }
+    public FlightViewModel Flight { get; }
+
+    /// <summary>Aba selecionada: 0 = Voo, 1 = Monitor (nós DevKit) …</summary>
+    [ObservableProperty] private int _selectedTabIndex;
+
+    private static bool IsFlightSource(SourceKind k) => k is SourceKind.FogueteSerial or SourceKind.FogueteSimulador;
 
     public IReadOnlyList<SourceKind> SourceKinds { get; } = Enum.GetValues<SourceKind>();
     public IReadOnlyList<int> BaudRates { get; } = [9_600, 57_600, 115_200, 230_400, 460_800, 921_600];
@@ -115,6 +123,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Start()
     {
+        if (IsFlightSource(Settings.Source))
+        {
+            StartFlight();
+            return;
+        }
         try
         {
             ApplySettings();
@@ -157,6 +170,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             IsRunning = true;
             IsPaused = false;
             SessionText = $"#{acq.SessionId}";
+            SelectedTabIndex = 1;
             SetStatus($"Adquirindo de {source.Description} — gravando sessão #{acq.SessionId} em {Settings.DatabasePath}");
         }
         catch (UnauthorizedAccessException)
@@ -169,9 +183,81 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Inicia a aquisição do foguete (quadro de 57 bytes) — aba Voo.</summary>
+    private void StartFlight()
+    {
+        try
+        {
+            ApplySettings();
+            ITelemetrySource source = Settings.Source switch
+            {
+                SourceKind.FogueteSerial when string.IsNullOrWhiteSpace(Settings.PortName) =>
+                    throw new InvalidOperationException("Selecione a porta COM do foguete em Configuração."),
+                SourceKind.FogueteSerial => new SerialTelemetrySource(Settings.PortName!, Settings.BaudRate),
+                _ => new SimulatedFlightSource(),
+            };
+
+            Flight.Clear();
+            Events.Clear();
+            string desc = string.IsNullOrWhiteSpace(Settings.SessionDescription)
+                ? "Foguete · " + source.Description
+                : Settings.SessionDescription;
+
+            var acq = new FlightAcquisitionService(source, Database, desc);
+            acq.Faulted += ex => _dispatcher.BeginInvoke(() => OnFlightFault(ex));
+            try { acq.Start(); }
+            catch { acq.Dispose(); throw; }
+
+            _flightAcq = acq;
+            Flight.SessionId = acq.SessionId;
+            IsRunning = true;
+            IsPaused = false;
+            SessionText = $"#{acq.SessionId}";
+            SelectedTabIndex = 0;
+            SetStatus($"Foguete: adquirindo de {source.Description} (quadro de 57 B) — gravando sessão #{acq.SessionId} em {Settings.DatabasePath}");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            SetStatus($"A porta {Settings.PortName} está em uso por outro programa (feche o terminal serial).", error: true);
+        }
+        catch (Exception ex)
+        {
+            SetStatus("Não foi possível iniciar: " + ex.Message, error: true);
+        }
+    }
+
+    private void StopFlight()
+    {
+        if (_flightAcq is null) return;
+        var acq = _flightAcq;
+        _flightAcq = null;
+        acq.Stop();
+        Flight.Live.Drain(acq.Samples);
+        Flight.UpdateLink(acq);
+        Flight.Update(null);
+        IsRunning = false;
+        SetStatus($"Parado. Sessão de voo #{acq.SessionId}: {acq.FramesWritten:N0} quadros gravados. Exporte o CSV na aba Voo.");
+        acq.Dispose();
+        Replay.RefreshSessionsCommand.Execute(null);
+    }
+
+    private void OnFlightFault(Exception ex)
+    {
+        if (_flightAcq is null) return;
+        var acq = _flightAcq;
+        _flightAcq = null;
+        acq.Stop();
+        Flight.Live.Drain(acq.Samples);
+        Flight.UpdateLink(acq);
+        IsRunning = false;
+        SetStatus($"Aquisição do foguete interrompida: {ex.Message} — sessão #{acq.SessionId} salva com {acq.FramesWritten:N0} quadros.", error: true);
+        acq.Dispose();
+    }
+
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void Stop()
     {
+        if (_flightAcq != null) { StopFlight(); return; }
         if (_acq is null) return;
         var acq = _acq;
         _acq = null;
@@ -240,6 +326,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Pipeline.Drain(acq.Samples);
             DrainEvents(acq);
         }
+        var flight = _flightAcq;
+        if (flight != null)
+        {
+            Flight.Live.Drain(flight.Samples);
+            DrainEvents(flight.TryDequeueEvent);
+        }
 
         if (!IsPaused) RenderRequested?.Invoke();
 
@@ -263,16 +355,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (_tick % 5 == 0)
         {
+            if (flight != null)
+            {
+                Flight.UpdateLink(flight);
+                Flight.Update(new AcquisitionLinkHint(Waiting: true));
+                SamplesWritten = flight.FramesWritten;
+            }
             if (acq != null) UpdateIndicators(acq);
             UpdateLeds();
         }
         if (_tick % 15 == 0) UpdateStats();
     }
 
-    private void DrainEvents(AcquisitionService acq)
+    private delegate bool EventSource(out Telemetria.Core.Protocol.LinkEvent e);
+
+    private void DrainEvents(AcquisitionService acq) => DrainEvents(acq.TryDequeueEvent);
+
+    private void DrainEvents(EventSource next)
     {
         int n = 0;
-        while (n++ < 200 && acq.TryDequeueEvent(out var e))
+        while (n++ < 200 && next(out var e))
         {
             var t = DateTimeOffset.FromUnixTimeMilliseconds(e.TPcUnixMs).ToLocalTime();
             Events.Insert(0, new EventRowViewModel(t.ToString("HH:mm:ss.fff"), e.DbName, e.Detail));
@@ -422,7 +524,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         CompositionTarget.Rendering -= OnRendering;
-        if (_acq != null) Stop();
+        if (_acq != null || _flightAcq != null) Stop();
         Replay.Dispose();
     }
 }

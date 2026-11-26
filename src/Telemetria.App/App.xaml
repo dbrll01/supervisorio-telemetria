@@ -31,6 +31,9 @@
         <conv:AlarmBrushConverter x:Key="AlarmBg"/>
         <conv:ErrorBrushConverter x:Key="ErrorBrush"/>
         <conv:DoubleFormatConverter x:Key="Fmt"/>
+        <conv:FlightStateBrushConverter x:Key="FlightStateBrush"/>
+        <conv:FlagBrushConverter x:Key="FlagBrush"/>
+        <conv:SourceKindNameConverter x:Key="SourceName"/>
         <BooleanToVisibilityConverter x:Key="BoolVis"/>
 
         <Style TargetType="{x:Type Window}">
