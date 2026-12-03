@@ -20,6 +20,12 @@ public interface ITelemetrySource : IDisposable
     /// Retorna 0 no timeout. Lança IOException se o dispositivo sumir.
     /// </summary>
     int Read(Span<byte> buffer);
+
+    /// <summary>Envia bytes ao dispositivo (ex.: o comando "bin" do foguete). Fontes só de leitura ignoram.</summary>
+    void Write(ReadOnlySpan<byte> data) { }
+
+    /// <summary>Descarta o que já chegou e ainda não foi lido.</summary>
+    void DiscardInput() { }
 }
 
 /// <summary>Receptor real: porta COM (USB-CDC) via System.IO.Ports.</summary>
@@ -66,6 +72,10 @@ public sealed class SerialTelemetrySource : ITelemetrySource
             return 0;
         }
     }
+
+    public void Write(ReadOnlySpan<byte> data) => _port.BaseStream.Write(data);
+
+    public void DiscardInput() => _port.DiscardInBuffer();
 
     public void Dispose() => _port.Dispose();
 }

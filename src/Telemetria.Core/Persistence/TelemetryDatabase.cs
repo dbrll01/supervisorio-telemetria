@@ -80,6 +80,27 @@ public sealed class TelemetryDatabase
 
         CREATE INDEX IF NOT EXISTS ix_amostra ON amostra(sessao_id, node_id, t_ms);
 
+        CREATE TABLE IF NOT EXISTS voo_quadro (
+            sessao_id   INTEGER NOT NULL REFERENCES sessao(id),
+            seq         INTEGER NOT NULL,
+            t_ms        INTEGER NOT NULL,
+            t_pc_utc    INTEGER NOT NULL,
+            acc_x       INTEGER NOT NULL, acc_y INTEGER NOT NULL, acc_z INTEGER NOT NULL,
+            gyr_x       INTEGER NOT NULL, gyr_y INTEGER NOT NULL, gyr_z INTEGER NOT NULL,
+            mag_x       INTEGER NOT NULL, mag_y INTEGER NOT NULL, mag_z INTEGER NOT NULL,
+            press_cpa   INTEGER NOT NULL,
+            temp_c100   INTEGER NOT NULL,
+            alt_baro_cm INTEGER NOT NULL,
+            lat_e7      INTEGER NOT NULL,
+            lon_e7      INTEGER NOT NULL,
+            alt_gnss_cm INTEGER NOT NULL,
+            gnss        INTEGER NOT NULL,
+            dist_h_cm   INTEGER NOT NULL,
+            flags       INTEGER NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS ix_voo_quadro ON voo_quadro(sessao_id, t_ms);
+
         CREATE TABLE IF NOT EXISTS evento (
             sessao_id INTEGER NOT NULL REFERENCES sessao(id),
             t_pc_utc  INTEGER NOT NULL,
@@ -108,6 +129,10 @@ public sealed class TelemetryDatabase
     public SessionWriter StartSession(string? descricao, int? baud, string? porta) =>
         new(this, descricao, baud, porta);
 
+    /// <summary>Abre uma sessão de VOO (quadros de 57 bytes do foguete, tabela voo_quadro).</summary>
+    public FlightSessionWriter StartFlightSession(string? descricao, int? baud, string? porta) =>
+        new(this, descricao, baud, porta);
+
     public IReadOnlyList<SessionInfo> ListSessions()
     {
         using var conn = Open();
@@ -115,6 +140,7 @@ public sealed class TelemetryDatabase
         cmd.CommandText = """
             SELECT s.id, s.inicio_utc, s.fim_utc, s.descricao, s.baud, s.porta,
                    (SELECT COUNT(*) FROM amostra a WHERE a.sessao_id = s.id)
+                 + (SELECT COUNT(*) FROM voo_quadro v WHERE v.sessao_id = s.id)
             FROM sessao s ORDER BY s.id DESC
             """;
         using var r = cmd.ExecuteReader();
@@ -224,6 +250,86 @@ public sealed class TelemetryDatabase
             rows++;
         }
         return rows;
+    }
+
+    /// <summary>
+    /// Carrega uma sessão de voo inteira para o replay (25 Hz: ~90 mil quadros por hora), na ordem
+    /// de chegada. O tempo começa em 0 e continua crescendo mesmo se o foguete reiniciar (t_ms volta a 0).
+    /// </summary>
+    public FlightHistory LoadFlight(long sessionId)
+    {
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT t_ms, t_pc_utc, acc_x, acc_y, acc_z, press_cpa, temp_c100, alt_baro_cm, flags
+            FROM voo_quadro WHERE sessao_id = $s ORDER BY rowid
+            """;
+        cmd.Parameters.AddWithValue("$s", sessionId);
+
+        var h = new FlightHistory();
+        double t = 0;
+        long lastMs = 0, lastPc = 0;
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            long ms = r.GetInt64(0), pc = r.GetInt64(1);
+            if (h.TimeS.Count > 0)
+                t += (ms >= lastMs ? ms - lastMs : Math.Max(40, pc - lastPc)) / 1000.0;
+            lastMs = ms;
+            lastPc = pc;
+            double ax = r.GetInt64(2), ay = r.GetInt64(3), az = r.GetInt64(4);
+            h.Add(t, r.GetInt64(7) / 100.0, Math.Sqrt(ax * ax + ay * ay + az * az) / FlightSample.AccLsbPerG,
+                  r.GetInt64(5) / 10_000.0, r.GetInt64(6) / 100.0, (r.GetInt64(8) & FlightSample.FlagBaroOk) != 0);
+        }
+        return h;
+    }
+
+    /// <summary>
+    /// Exporta os quadros de voo da sessão para CSV, já em unidades de engenharia
+    /// (separador ';', decimal com ponto). Retorna o número de linhas.
+    /// </summary>
+    public long ExportFlightCsv(long sessionId, string csvPath)
+    {
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT seq, t_ms, t_pc_utc, acc_x, acc_y, acc_z, gyr_x, gyr_y, gyr_z, mag_x, mag_y, mag_z,
+                   press_cpa, temp_c100, alt_baro_cm, lat_e7, lon_e7, alt_gnss_cm, gnss, dist_h_cm, flags
+            FROM voo_quadro WHERE sessao_id = $s ORDER BY rowid
+            """;
+        cmd.Parameters.AddWithValue("$s", sessionId);
+
+        using var w = new StreamWriter(csvPath, false, new UTF8Encoding(true));
+        w.WriteLine("seq;t_s;t_pc_utc;ax_g;ay_g;az_g;gx_dps;gy_dps;gz_dps;mx_uT;my_uT;mz_uT;" +
+                    "pressao_hPa;temp_C;alt_baro_m;lat_deg;lon_deg;alt_gnss_m;fix;sats;dist_m;estado;flags");
+        var inv = CultureInfo.InvariantCulture;
+        long rows = 0;
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            string F(int i, double k, string fmt) => (r.GetInt64(i) * k).ToString(fmt, inv);
+            long gnss = r.GetInt64(18), flags = r.GetInt64(20);
+            w.WriteLine(string.Join(';',
+                r.GetInt64(0), F(1, 1e-3, "0.000"), r.GetInt64(2),
+                F(3, 1 / FlightSample.AccLsbPerG, "0.0000"), F(4, 1 / FlightSample.AccLsbPerG, "0.0000"), F(5, 1 / FlightSample.AccLsbPerG, "0.0000"),
+                F(6, 1 / FlightSample.GyrLsbPerDps, "0.00"), F(7, 1 / FlightSample.GyrLsbPerDps, "0.00"), F(8, 1 / FlightSample.GyrLsbPerDps, "0.00"),
+                F(9, FlightSample.MagUtPerLsb, "0.00"), F(10, FlightSample.MagUtPerLsb, "0.00"), F(11, FlightSample.MagUtPerLsb, "0.00"),
+                F(12, 1e-4, "0.0000"), F(13, 1e-2, "0.00"), F(14, 1e-2, "0.00"),
+                F(15, 1e-7, "0.0000000"), F(16, 1e-7, "0.0000000"), F(17, 1e-2, "0.00"),
+                gnss >> 6, gnss & 0x3F, F(19, 1e-2, "0.00"), (FlightState)(flags & 3), flags));
+            rows++;
+        }
+        return rows;
+    }
+
+    /// <summary>Número de quadros de voo da sessão (0 = sessão dos nós DevKit).</summary>
+    public long CountFlightFrames(long sessionId)
+    {
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM voo_quadro WHERE sessao_id = $s";
+        cmd.Parameters.AddWithValue("$s", sessionId);
+        return (long)cmd.ExecuteScalar()!;
     }
 
     internal static string FormatUtc(DateTime utc) => utc.ToString("O", CultureInfo.InvariantCulture);
