@@ -23,7 +23,6 @@ public enum FlightSeries
 /// </remarks>
 public sealed class FlightLive
 {
-    public const double NominalPeriodS = 0.040;
     public const double WindowSeconds = 60;
     public const int Capacity = 4096;            // folga para taxas acima de 25 Hz
     private const double SpeedSpanS = 1.0;       // base da derivada da altitude (σ do barômetro ≈ 0,3 m)
@@ -128,14 +127,22 @@ public sealed class FlightLive
 
     private void Add(FlightSeries s, double v) => _series[(int)s].Add((float)v);
 
+    /// <summary>
+    /// Derivada da altitude em cerca de 1 s, medida pelo relógio do foguete: vale para os 25 Hz
+    /// da USB e para os ~4 Hz do rádio.
+    /// </summary>
     private double ComputeVerticalSpeed()
     {
         var alt = _series[(int)FlightSeries.Altitude];
-        int k = (int)Math.Round(SpeedSpanS / NominalPeriodS) + 1;
-        if (alt.Count < k || _time.Count < k) return 0;
-        alt.CopyLatest(k, _work);
-        _time.CopyLatest(k, _workT);
-        double dt = _workT[k - 1] - _workT[0];
-        return dt > 0 ? (_work[k - 1] - _work[0]) / dt : 0;
+        int n = Math.Min(Math.Min(alt.Count, _time.Count), 256);
+        if (n < 2) return 0;
+        alt.CopyLatest(n, _work);
+        _time.CopyLatest(n, _workT);
+        for (int i = n - 2; i >= 0; i--)
+        {
+            double dt = _workT[n - 1] - _workT[i];
+            if (dt >= SpeedSpanS - 1e-6) return (_work[n - 1] - _work[i]) / dt;
+        }
+        return 0;
     }
 }

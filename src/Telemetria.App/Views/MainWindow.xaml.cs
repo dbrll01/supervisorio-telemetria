@@ -257,16 +257,26 @@ public partial class MainWindow : Window
     {
         var plot = PlotReplay.Plot;
         plot.Clear();
-        plot.YLabel(frame.Channel.ToString().ToLowerInvariant());
+        plot.YLabel(frame.Label);
 
         double yMin = double.PositiveInfinity, yMax = double.NegativeInfinity;
         foreach (var s in frame.Series)
         {
-            var sig = plot.Add.Signal(s.Ys, s.Period);
-            sig.Data.XOffset = s.XOffset;
-            sig.Color = s.NodeId == 1 ? Node1Color : Node2Color;
-            sig.LineWidth = 1.5f;
-            sig.LegendText = $"Nó {s.NodeId}";
+            if (s.Xs != null)
+            {
+                var line = plot.Add.ScatterLine(s.Xs, s.Ys);
+                line.Color = Node1Color;
+                line.LineWidth = 1.5f;
+                line.LegendText = "Foguete";
+            }
+            else
+            {
+                var sig = plot.Add.Signal(s.Ys, s.Period);
+                sig.Data.XOffset = s.XOffset;
+                sig.Color = s.NodeId == 1 ? Node1Color : Node2Color;
+                sig.LineWidth = 1.5f;
+                sig.LegendText = $"Nó {s.NodeId}";
+            }
             for (int i = 0; i < s.Count; i++)
             {
                 yMin = Math.Min(yMin, s.Ys[i]);

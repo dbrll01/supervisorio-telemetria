@@ -253,6 +253,38 @@ public sealed class TelemetryDatabase
     }
 
     /// <summary>
+    /// Carrega uma sessão de voo inteira para o replay (25 Hz: ~90 mil quadros por hora), na ordem
+    /// de chegada. O tempo começa em 0 e continua crescendo mesmo se o foguete reiniciar (t_ms volta a 0).
+    /// </summary>
+    public FlightHistory LoadFlight(long sessionId)
+    {
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT t_ms, t_pc_utc, acc_x, acc_y, acc_z, press_cpa, temp_c100, alt_baro_cm, flags
+            FROM voo_quadro WHERE sessao_id = $s ORDER BY rowid
+            """;
+        cmd.Parameters.AddWithValue("$s", sessionId);
+
+        var h = new FlightHistory();
+        double t = 0;
+        long lastMs = 0, lastPc = 0;
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            long ms = r.GetInt64(0), pc = r.GetInt64(1);
+            if (h.TimeS.Count > 0)
+                t += (ms >= lastMs ? ms - lastMs : Math.Max(40, pc - lastPc)) / 1000.0;
+            lastMs = ms;
+            lastPc = pc;
+            double ax = r.GetInt64(2), ay = r.GetInt64(3), az = r.GetInt64(4);
+            h.Add(t, r.GetInt64(7) / 100.0, Math.Sqrt(ax * ax + ay * ay + az * az) / FlightSample.AccLsbPerG,
+                  r.GetInt64(5) / 10_000.0, r.GetInt64(6) / 100.0, (r.GetInt64(8) & FlightSample.FlagBaroOk) != 0);
+        }
+        return h;
+    }
+
+    /// <summary>
     /// Exporta os quadros de voo da sessão para CSV, já em unidades de engenharia
     /// (separador ';', decimal com ponto). Retorna o número de linhas.
     /// </summary>
@@ -263,7 +295,7 @@ public sealed class TelemetryDatabase
         cmd.CommandText = """
             SELECT seq, t_ms, t_pc_utc, acc_x, acc_y, acc_z, gyr_x, gyr_y, gyr_z, mag_x, mag_y, mag_z,
                    press_cpa, temp_c100, alt_baro_cm, lat_e7, lon_e7, alt_gnss_cm, gnss, dist_h_cm, flags
-            FROM voo_quadro WHERE sessao_id = $s ORDER BY t_ms
+            FROM voo_quadro WHERE sessao_id = $s ORDER BY rowid
             """;
         cmd.Parameters.AddWithValue("$s", sessionId);
 

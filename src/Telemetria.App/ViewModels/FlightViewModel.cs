@@ -30,6 +30,9 @@ public sealed partial class FlightViewModel : ObservableObject
     /// <summary>Sessão de voo da aquisição atual ou da última (para exportar).</summary>
     public long? SessionId { get; set; }
 
+    /// <summary>Há aquisição de voo em andamento. Parado, o painel mostra PARADO, nunca AO VIVO.</summary>
+    public bool IsAcquiring { get; set; }
+
     [ObservableProperty] private LedState _led = LedState.Offline;
     [ObservableProperty] private string _linkText = "SEM DADOS";
     [ObservableProperty] private FlightState _state;
@@ -72,6 +75,9 @@ public sealed partial class FlightViewModel : ObservableObject
     [ObservableProperty] private long _seqGaps;
     [ObservableProperty] private long _crcErrors;
     [ObservableProperty] private long _resyncs;
+    [ObservableProperty] private long _bytesIn;
+    [ObservableProperty] private long _batches;
+    [ObservableProperty] private double _seqGapPercent;
     [ObservableProperty] private long _restarts;
     [ObservableProperty] private long _framesWritten;
     [ObservableProperty] private long _uiDropped;
@@ -79,7 +85,8 @@ public sealed partial class FlightViewModel : ObservableObject
     public void Clear()
     {
         Live.Clear();
-        Frames = SeqGaps = CrcErrors = Resyncs = Restarts = FramesWritten = UiDropped = 0;
+        Frames = SeqGaps = CrcErrors = Resyncs = Restarts = FramesWritten = UiDropped = BytesIn = Batches = 0;
+        SeqGapPercent = 0;
         Update(null);
     }
 
@@ -93,11 +100,14 @@ public sealed partial class FlightViewModel : ObservableObject
         Restarts = p.Restarts;
         FramesWritten = acq.FramesWritten;
         UiDropped = acq.UiDropped;
+        BytesIn = p.BytesIn;
+        Batches = acq.Batches;
+        SeqGapPercent = p.SeqGaps == 0 ? 0 : 100.0 * p.SeqGaps / (p.FramesOk + p.SeqGaps);
     }
 
     public void Update(AcquisitionLinkHint? hint)
     {
-        RateHz = Live.MeasuredRateHz;
+        RateHz = IsAcquiring ? Live.MeasuredRateHz : 0;
         if (Live.Last is not { } s)
         {
             Led = LedState.Offline;
@@ -106,9 +116,9 @@ public sealed partial class FlightViewModel : ObservableObject
             return;
         }
 
-        bool live = Live.IsLive;
+        bool live = IsAcquiring && Live.IsLive;
         Led = !live ? LedState.Offline : (s.WdtReset || s.RadioReset ? LedState.Saturado : LedState.Normal);
-        LinkText = live ? "AO VIVO" : "SEM DADOS";
+        LinkText = live ? "AO VIVO" : IsAcquiring ? "SEM DADOS" : "PARADO";
 
         State = s.State;
         StateText = s.State switch
@@ -155,7 +165,7 @@ public sealed partial class FlightViewModel : ObservableObject
     {
         if (SessionId is not { } id)
         {
-            _status("Nenhuma sessão de voo para exportar: inicie a aquisição com uma origem \"Foguete\".", true);
+            _status("Nenhuma sessão de voo para exportar: inicie a aquisição com uma origem \"Foguete\" ou exporte uma sessão antiga pela aba Replay.", true);
             return;
         }
         var dlg = new SaveFileDialog

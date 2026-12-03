@@ -9,10 +9,19 @@ using Telemetria.Core.Persistence;
 
 namespace Telemetria.App.ViewModels;
 
-/// <summary>Uma série pronta para desenhar (já decimada).</summary>
-public sealed record ReplaySeries(int NodeId, double[] Ys, int Count, double XOffset, double Period);
+/// <summary>
+/// Uma série pronta para desenhar. Nós: já decimada, com período uniforme. Voo (NodeId 0): cada
+/// quadro com o próprio tempo em <paramref name="Xs"/>, porque pelo rádio o intervalo varia.
+/// </summary>
+public sealed record ReplaySeries(int NodeId, double[] Ys, int Count, double XOffset, double Period, double[]? Xs = null);
 
-public sealed record ReplayFrame(TelemetryChannel Channel, double PositionSeconds, IReadOnlyList<ReplaySeries> Series);
+/// <summary>Grandeza oferecida no replay: um canal dos nós ou uma série do voo.</summary>
+public sealed record ReplayChannel(string Label, TelemetryChannel? Node, Func<FlightHistory, List<double>>? Flight)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record ReplayFrame(string Label, double PositionSeconds, IReadOnlyList<ReplaySeries> Series);
 
 /// <summary>
 /// Tela de Replay (§8.1): reproduz uma sessão gravada no SQLite com controle de tempo.
@@ -27,7 +36,20 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
     private readonly Func<TelemetryDatabase> _db;
     private readonly IDspKernels _dsp;
     private readonly DispatcherTimer _playTimer;
+    private static readonly IReadOnlyList<ReplayChannel> NodeChannels =
+        Enum.GetValues<TelemetryChannel>().Select(c => new ReplayChannel(c.ToString().ToLowerInvariant(), c, null)).ToArray();
+
+    private static readonly IReadOnlyList<ReplayChannel> FlightChannels =
+    [
+        new("Altitude (m)", null, h => h.AltitudeM),
+        new("V. vertical (m/s)", null, h => h.VerticalSpeedMs),
+        new("Aceleração |a| (g)", null, h => h.AccNormG),
+        new("Pressão (hPa)", null, h => h.PressureHPa),
+        new("Temperatura (°C)", null, h => h.TemperatureC),
+    ];
+
     private IReadOnlyList<NodeRange> _ranges = [];
+    private FlightHistory? _flight;             // != null: a sessão selecionada é de voo
     private bool _loading;
     private bool _reloadPending;
 
@@ -42,7 +64,6 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
     public ObservableCollection<SessionInfo> Sessions { get; } = new();
     public ObservableCollection<EventRow> SessionEvents { get; } = new();
     public IReadOnlyList<double> Speeds { get; } = [0.5, 1, 2, 5, 10, 30];
-    public IReadOnlyList<TelemetryChannel> Channels { get; } = Enum.GetValues<TelemetryChannel>();
 
     /// <summary>A View desenha o quadro quando este evento dispara.</summary>
     public event Action<ReplayFrame>? FrameReady;
@@ -51,7 +72,8 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
     [ObservableProperty] private double _durationSeconds;
     [ObservableProperty] private double _positionSeconds;
     [ObservableProperty] private double _speed = 1;
-    [ObservableProperty] private TelemetryChannel _selectedChannel = TelemetryChannel.Ch0;
+    [ObservableProperty] private IReadOnlyList<ReplayChannel> _channels = NodeChannels;
+    [ObservableProperty] private ReplayChannel? _selectedChannel = NodeChannels[0];
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private string _info = "Selecione uma sessão gravada.";
 
@@ -59,9 +81,10 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
     {
         IsPlaying = false;
         SessionEvents.Clear();
+        _flight = null;
+        _ranges = [];
         if (value is null)
         {
-            _ranges = [];
             DurationSeconds = 0;
             return;
         }
@@ -71,10 +94,23 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
             var db = _db();
             _ranges = db.GetNodeRanges(value.Id);
             foreach (var e in db.ListEvents(value.Id, 300)) SessionEvents.Add(e);
-            DurationSeconds = _ranges.Count == 0 ? 0 : _ranges.Max(r => (r.LastTMs - r.FirstTMs) / 1000.0);
+            if (_ranges.Count == 0 && db.CountFlightFrames(value.Id) > 0) _flight = db.LoadFlight(value.Id);
+
+            var channels = _flight != null ? FlightChannels : NodeChannels;
+            if (!ReferenceEquals(channels, Channels))
+            {
+                Channels = channels;
+                SelectedChannel = channels[0];
+            }
+
+            DurationSeconds = _flight?.DurationS
+                ?? (_ranges.Count == 0 ? 0 : _ranges.Max(r => (r.LastTMs - r.FirstTMs) / 1000.0));
             Info = string.Join("   ·   ", _ranges.Select(r =>
                 $"Nó {r.NodeId}: {r.Count:N0} amostras, {(r.LastTMs - r.FirstTMs) / 1000.0:N1} s"));
-            if (_ranges.Count == 0) Info = "Sessão sem amostras.";
+            if (_flight is { } h)
+                Info = $"Voo: {h.Count:N0} quadros, {h.DurationS:N1} s" +
+                       (double.IsNaN(h.MaxAltitudeM) ? "" : $"   ·   altitude máxima {h.MaxAltitudeM:N2} m");
+            else if (_ranges.Count == 0) Info = "Sessão sem amostras.";
         }
         catch (Exception ex)
         {
@@ -86,7 +122,7 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
     }
 
     partial void OnPositionSecondsChanged(double value) => RequestLoad();
-    partial void OnSelectedChannelChanged(TelemetryChannel value) => RequestLoad();
+    partial void OnSelectedChannelChanged(ReplayChannel? value) => RequestLoad();
 
     partial void OnIsPlayingChanged(bool value)
     {
@@ -133,13 +169,13 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
         var dlg = new SaveFileDialog
         {
             Filter = "CSV (*.csv)|*.csv",
-            FileName = $"sessao_{s.Id}_{s.InicioUtc.ToLocalTime():yyyyMMdd_HHmmss}.csv",
+            FileName = $"{(_flight != null ? "voo_" : "")}sessao_{s.Id}_{s.InicioUtc.ToLocalTime():yyyyMMdd_HHmmss}.csv",
         };
         if (dlg.ShowDialog() != true) return;
         try
         {
-            long rows = _db().ExportCsv(s.Id, dlg.FileName);
-            Info = $"Exportadas {rows:N0} amostras para {dlg.FileName}";
+            long rows = _flight != null ? _db().ExportFlightCsv(s.Id, dlg.FileName) : _db().ExportCsv(s.Id, dlg.FileName);
+            Info = $"{(_flight != null ? "Exportados" : "Exportadas")} {rows:N0} {(_flight != null ? "quadros de voo" : "amostras")} para {dlg.FileName}";
         }
         catch (Exception ex)
         {
@@ -161,7 +197,7 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
     /// <summary>Carrega a janela em segundo plano; pedidos que chegam durante a carga são fundidos.</summary>
     private async void RequestLoad()
     {
-        if (SelectedSession is not { } session || _ranges.Count == 0) return;
+        if (SelectedSession is null || SelectedChannel is null || (_ranges.Count == 0 && _flight is null)) return;
         if (_loading)
         {
             _reloadPending = true;
@@ -175,11 +211,16 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
             {
                 _reloadPending = false;
                 double pos = PositionSeconds;
-                var ch = SelectedChannel;
+                // Relidos a cada volta: a sessão e o canal podem ter mudado durante a carga.
+                if (SelectedSession is not { } current || SelectedChannel is not { } ch) break;
                 var ranges = _ranges;
+                var flight = _flight;
+                if ((flight != null) != (ch.Flight != null)) continue;
                 var db = _db();
-                var frame = await Task.Run(() => Load(db, session.Id, ranges, ch, pos));
-                if (SelectedSession?.Id == session.Id) FrameReady?.Invoke(frame);
+                var frame = await Task.Run(() => flight != null
+                    ? LoadFlightWindow(flight, ch, pos)
+                    : Load(db, current.Id, ranges, ch, pos));
+                if (SelectedSession?.Id == current.Id) FrameReady?.Invoke(frame);
             } while (_reloadPending);
         }
         catch (Exception ex)
@@ -193,7 +234,7 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
     }
 
     private ReplayFrame Load(TelemetryDatabase db, long sessionId, IReadOnlyList<NodeRange> ranges,
-                             TelemetryChannel ch, double pos)
+                             ReplayChannel ch, double pos)
     {
         var series = new List<ReplaySeries>();
         var decimated = new float[2 * Buckets];
@@ -204,7 +245,7 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
                 r.FirstTMs + (uint)(from * 1000), r.FirstTMs + (uint)(pos * 1000));
             if (win.Count < 2) continue;
 
-            float[] src = ch switch
+            float[] src = ch.Node switch
             {
                 TelemetryChannel.Ch0 => win.Ch0,
                 TelemetryChannel.Ch1 => win.Ch1,
@@ -218,7 +259,18 @@ public sealed partial class ReplayViewModel : ObservableObject, IDisposable
             double span = (win.TMs[^1] - win.TMs[0]) / 1000.0;
             series.Add(new ReplaySeries(r.NodeId, ys, m, x0, span / Math.Max(1, m - 1)));
         }
-        return new ReplayFrame(ch, pos, series);
+        return new ReplayFrame(ch.Label, pos, series);
+    }
+
+    /// <summary>Janela de 60 s de uma sessão de voo (até 25 Hz: 1.500 pontos, sem decimação).</summary>
+    private static ReplayFrame LoadFlightWindow(FlightHistory h, ReplayChannel ch, double pos)
+    {
+        var (a, b) = h.Window(Math.Max(0, pos - WindowSeconds), pos);
+        int n = b - a;
+        if (n < 2) return new ReplayFrame(ch.Label, pos, []);
+        var xs = h.TimeS.GetRange(a, n).ToArray();
+        var ys = ch.Flight!(h).GetRange(a, n).ToArray();
+        return new ReplayFrame(ch.Label, pos, [new ReplaySeries(0, ys, n, xs[0], 0, xs)]);
     }
 
     public void Dispose() => _playTimer.Stop();

@@ -347,7 +347,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition/>
                     </Grid.RowDefinitions>
-                    <WrapPanel>
+                    <WrapPanel Visibility="{Binding IsNodeSession, Converter={StaticResource BoolVis}}">
                         <ContentControl Content="{Binding Nodes[0]}" ContentTemplate="{StaticResource NodeLinkCard}"/>
                         <ContentControl Content="{Binding Nodes[1]}" ContentTemplate="{StaticResource NodeLinkCard}"/>
                         <Border Style="{StaticResource Card}" MinWidth="320">
@@ -379,6 +379,52 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+                    </WrapPanel>
+                    <!-- Sessão do foguete: contadores do quadro de 57 bytes -->
+                    <WrapPanel DataContext="{Binding Flight}"
+                               Visibility="{Binding DataContext.IsFlightSession, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVis}}">
+                        <Border Style="{StaticResource Card}" MinWidth="340">
+                            <StackPanel>
+                            <TextBlock Text="Foguete — enlace" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Quadros válidos"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Frames, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Taxa de quadros"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding RateHz, StringFormat={}{0:0.0} Hz}"/>
+                                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Saltos de seq (quadros não vistos)" ToolTip="USB: perda real. Rádio: normal, porque só o quadro mais recente é transmitido."/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding SeqGaps, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Saltos, em % dos quadros adquiridos" ToolTip="USB: perda real. Rádio: normal, porque só o quadro mais recente é transmitido."/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding SeqGapPercent, StringFormat={}{0:0.0}%}"/>
+                                <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Erros de CRC"/>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding CrcErrors, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Reinícios do foguete"/>
+                                <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Restarts, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                            </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" MinWidth="340">
+                            <StackPanel>
+                            <TextBlock Text="Foguete — recepção e gravação" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Bytes recebidos"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding BytesIn, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Ressincronizações (bytes)"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Resyncs, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Gravados no SQLite"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding FramesWritten, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Lotes gravados"/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Batches, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                                <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Descartados só da tela"/>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding UiDropped, Converter={StaticResource Fmt}, ConverterParameter=N0}"/>
+                            </Grid>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Width="330" Margin="12"
+                                   Text="Pela USB, um salto de seq é perda real. Pelo rádio é normal: o foguete adquire a 25 Hz e transmite só o quadro mais recente, portanto esta porcentagem não é a perda do enlace."/>
                     </WrapPanel>
 
                     <Border Grid.Row="1" Style="{StaticResource Card}">
@@ -489,15 +535,15 @@
                         </Grid.RowDefinitions>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <StackPanel Orientation="Horizontal">
+                                <WrapPanel>
                                     <Button Content="⏮  Início" Command="{Binding RewindCommand}"/>
                                     <Button Content="⏯  Play / Pausa" Command="{Binding PlayPauseCommand}" FontWeight="SemiBold"/>
                                     <TextBlock Style="{StaticResource Label}" Margin="16,0,6,0" Text="Velocidade"/>
                                     <ComboBox Width="70" ItemsSource="{Binding Speeds}" SelectedItem="{Binding Speed}" ItemStringFormat="{}{0:0.#}×"/>
                                     <TextBlock Style="{StaticResource Label}" Margin="16,0,6,0" Text="Canal"/>
-                                    <ComboBox Width="70" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}"/>
+                                    <ComboBox Width="135" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}"/>
                                     <Button Content="Exportar CSV…" Command="{Binding ExportCsvCommand}" Margin="16,0,0,0"/>
-                                </StackPanel>
+                                </WrapPanel>
                                 <DockPanel Margin="0,10,0,0">
                                     <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Margin="10,0,0,0">
                                         <Run Text="{Binding PositionSeconds, Mode=OneWay, StringFormat=0.0}"/> / <Run Text="{Binding DurationSeconds, Mode=OneWay, StringFormat={}{0:0.0} s}"/>

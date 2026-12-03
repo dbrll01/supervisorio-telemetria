@@ -95,6 +95,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsIdle => !IsRunning;
 
+    /// <summary>A sessão atual (ou a última) é do foguete: a aba Qualidade mostra o cartão dele.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNodeSession))]
+    private bool _isFlightSession;
+
+    public bool IsNodeSession => !IsFlightSession;
+
     [ObservableProperty] private bool _isPaused;
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _statusIsError;
@@ -165,6 +172,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
 
             _acq = acq;
+            IsFlightSession = false;
             _lastBytes = 0;
             _lastDrained = 0;
             IsRunning = true;
@@ -176,6 +184,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (UnauthorizedAccessException)
         {
             SetStatus($"A porta {Settings.PortName} está em uso por outro programa.", error: true);
+        }
+        catch (FileNotFoundException)
+        {
+            SetStatus($"A porta {Settings.PortName} não existe. Confira o cabo, atualize a lista em Configuração (↻) e escolha a porta.", error: true);
         }
         catch (Exception ex)
         {
@@ -210,6 +222,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             _flightAcq = acq;
             Flight.SessionId = acq.SessionId;
+            Flight.IsAcquiring = true;
+            IsFlightSession = true;
             IsRunning = true;
             IsPaused = false;
             SessionText = $"#{acq.SessionId}";
@@ -219,6 +233,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (UnauthorizedAccessException)
         {
             SetStatus($"A porta {Settings.PortName} está em uso por outro programa (feche o terminal serial).", error: true);
+        }
+        catch (FileNotFoundException)
+        {
+            SetStatus($"A porta {Settings.PortName} não existe. Confira o cabo, atualize a lista em Configuração (↻) e escolha a porta.", error: true);
         }
         catch (Exception ex)
         {
@@ -234,9 +252,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         acq.Stop();
         Flight.Live.Drain(acq.Samples);
         Flight.UpdateLink(acq);
+        Flight.IsAcquiring = false;
         Flight.Update(null);
         IsRunning = false;
-        SetStatus($"Parado. Sessão de voo #{acq.SessionId}: {acq.FramesWritten:N0} quadros gravados. Exporte o CSV na aba Voo.");
+        SetStatus($"Parado. Sessão de voo #{acq.SessionId}: {acq.FramesWritten:N0} quadros gravados. Exporte o CSV na aba Voo ou na aba Replay.");
         acq.Dispose();
         Replay.RefreshSessionsCommand.Execute(null);
     }
@@ -249,6 +268,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         acq.Stop();
         Flight.Live.Drain(acq.Samples);
         Flight.UpdateLink(acq);
+        Flight.IsAcquiring = false;
+        Flight.Update(null);
         IsRunning = false;
         SetStatus($"Aquisição do foguete interrompida: {ex.Message} — sessão #{acq.SessionId} salva com {acq.FramesWritten:N0} quadros.", error: true);
         acq.Dispose();

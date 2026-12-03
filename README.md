@@ -59,7 +59,7 @@ docs/ARQUITETURA.md         especificação de arquitetura
 | **Monitor** | ch0/ch1/ch2 dos 2 nós (60 s, bruto ou filtrado), linhas de limite, LED por nó, valores instantâneos |
 | **Qualidade do enlace** | perda por nó (%), erros de CRC, ressincronizações, taxa medida, jitter, log de eventos |
 | **Estatísticas** | média, desvio, mín./máx. por nó e canal (Welford), amplitude em frequência única (Goertzel) |
-| **Replay** | sessões gravadas, play/pausa, velocidade, cursor de tempo, exportação CSV |
+| **Replay** | sessões gravadas dos nós e do foguete, play/pausa, velocidade, cursor de tempo, exportação CSV |
 | **Configuração** | fonte (nós DevKit ou foguete; serial ou simulador), porta, baud, fs, fc, limiares, injeção de falhas, arquivo do banco |
 
 O visual segue a **ISA-101** (IHM de alto desempenho): fundo cinza neutro e cor
@@ -74,7 +74,7 @@ cd tests\python && python -m unittest -v test_protocol test_dsp
 
 | Suíte | O que prova |
 |---|---|
-| xUnit (36) | CRC `0x29B1`; roundtrip; fragmentação 1–7 B com 0 perdas; ruído com `AA 55` falso, 100% recuperado; corrupção de 1 bit, 100% detectada (inclusive os 192 bits um a um); gap `[10, 13]` gera 2 perdidos; filtro ≥ 95% na banda e ≤ −30 dB; 500k amostras sem NaN; decimação preserva pico único; Welford < 1e-9; Goertzel; **C ≡ C# bit a bit**; SQLite recebe 100% mesmo com a UI travada (backpressure) |
+| xUnit (51) | CRC `0x29B1`; roundtrip; fragmentação 1–7 B com 0 perdas; ruído com `AA 55` falso, 100% recuperado; corrupção de 1 bit, 100% detectada (inclusive os 192 bits um a um); gap `[10, 13]` gera 2 perdidos; filtro ≥ 95% na banda e ≤ −30 dB; 500k amostras sem NaN; decimação preserva pico único; Welford < 1e-9; Goertzel; **C ≡ C# bit a bit**; SQLite recebe 100% mesmo com a UI travada (backpressure) |
 | Python (16 + 1 com dump) | Os mesmos critérios, implementados de forma independente, mais **DLL ≡ oráculo Python bit a bit** via `ctypes` |
 
 Resultados medidos: 5 Hz 100% preservado; 300 Hz −46,7 dB; tom de 2,5 em 60 Hz
